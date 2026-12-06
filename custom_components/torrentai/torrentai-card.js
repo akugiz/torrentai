@@ -94,6 +94,7 @@ class TorrentaiCard extends HTMLElement {
     const button = element("button");
     const status = this.downloads.get(key);
     button.textContent = status === "pending" ? "Sending…" : status === "sent" ? "Sent" : "Download";
+    button.title = "Send this release to " + (category === "movies" ? "Radarr" : "Sonarr");
     button.disabled = !row.release_key || status === "pending" || status === "sent";
     button.onclick = async () => {
       this.downloads.set(key, "pending");
@@ -166,7 +167,7 @@ class TorrentaiCard extends HTMLElement {
       details {margin-top:12px} summary, details label {cursor:pointer}
       fieldset {margin:8px 0;border:1px solid var(--divider-color,#aaa);border-radius:8px}
       fieldset label {display:inline-flex;margin:2px 8px 2px 0}
-      .download {margin-inline-start:auto}
+      .download {margin-inline-start:auto} .download button {white-space:nowrap}
       li a {color:inherit;text-decoration:underline;text-underline-offset:2px}
       small {display:block;margin-top:3px;color:var(--secondary-text-color)}
     `);

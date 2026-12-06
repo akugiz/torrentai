@@ -1,6 +1,6 @@
 download:
   name: Download release
-  description: Send a current movie or TV release to the Prowlarr download client.
+  description: Send a current movie or TV release to Radarr or Sonarr.
   fields:
     entity_id:
       required: true

@@ -7,7 +7,7 @@ Browse recent uploads from your Torrent.LT / Torrent.ai indexer in Prowlarr. The
 1. In HACS, open Custom repositories, add `https://github.com/akugiz/torrentai` as **Integration**, and download **Torrent.ai New Releases**. For manual installation, copy `custom_components/torrentai` into Home Assistant's `config/custom_components/`.
 2. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Torrent.ai New Releases**.
 3. Enter the Prowlarr base URL reachable from Home Assistant, its API key (Prowlarr **Settings → General**) and the numeric Torrent.LT indexer ID. In Prowlarr, use the indexer's **Copy Torznab Feed** button. In a URL ending in `/7/api`, the ID is `7`. Keep the feed URL private.
-4. In **Settings → Dashboards → Resources**, add `/torrentai-assets/torrentai-card.js?v=6` as a JavaScript module. Turn on Advanced mode in your Home Assistant profile if Resources is hidden.
+4. In **Settings → Dashboards → Resources**, add `/torrentai-assets/torrentai-card.js?v=7` as a JavaScript module. Turn on Advanced mode in your Home Assistant profile if Resources is hidden.
 5. Refresh the dashboard and add the **Torrent.ai new releases** card. Select its sensor in the visual editor. The editor also lets you choose categories, set the number of rows (1–50 per tab) and enable the LT filter by default.
 
 The sensor reports the number of releases in the latest three feed pages (up to 50 per category). TV shows requests Serialai and Serialai HD. Animacija requests Animacija and Animacija HD, including Anime and 3D. For existing cards with a saved tab selection, add Animacija in the card editor under Categories. The LT switch matches language markers in release titles, including LT/EN and 2xLT. An upload date is the date the release was posted to the tracker.
@@ -35,4 +35,6 @@ Filters apply to the latest 50 rows fetched for each broad tab. Exact matches us
 
 ## Downloads
 
-Home Assistant administrators can press **Download** on a Movies or TV shows release. Configure qBittorrent (or another torrent client) in **Prowlarr → Settings → Download Clients** first. A successful grab is labelled **Sent**. This sends the release directly through Prowlarr. Radarr and Sonarr library management is separate.
+For Home Assistant administrators, **Download** submits the selected Movies release to Radarr or the selected TV shows release to Sonarr. Set up one Home Assistant integration for each manager you use. Each manager needs a configured download client and network access to the Prowlarr download URL. The card uses the manager connection already stored in Home Assistant.
+
+Add and monitor the movie or series first (e.g. through Seerr). The manager evaluates the exact release against its library and profiles. If accepted, it handles the transfer through its download client and can import the completed files. A rejection appears under the button. Previously submitted standalone qBittorrent jobs are unaffected.

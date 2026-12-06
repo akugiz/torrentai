@@ -7,6 +7,7 @@ from time import monotonic
 import voluptuous as vol
 
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.const import CONF_API_KEY, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_register_admin_service
@@ -35,7 +36,12 @@ async def async_setup(hass, config):
         coordinator = getattr(entry, "runtime_data", None)
         if not coordinator or not any(row.get("release_key") == key for row in coordinator.data.get(category, [])):
             raise HomeAssistantError("Release is no longer available on this card.")
-        identity = (entry.entry_id, key)
+        domain = "radarr" if category == "movies" else "sonarr"
+        managers = list(hass.config_entries.async_loaded_entries(domain))
+        if len(managers) != 1:
+            raise HomeAssistantError(f"Expected one loaded {domain.title()} integration in Home Assistant, found {len(managers)}.")
+        manager = managers[0]
+        identity = (entry.entry_id, manager.entry_id, key)
         now = monotonic()
         for old in [old for old, expiry in sent.items() if expiry <= now]:
             del sent[old]
@@ -45,7 +51,9 @@ async def async_setup(hass, config):
             raise HomeAssistantError("This release is already being sent.")
         pending.add(identity)
         try:
-            await grab(async_get_clientsession(hass), entry.data, category, key)
+            await grab(async_get_clientsession(hass), entry.data, category, key,
+                       async_get_clientsession(hass, manager.data.get(CONF_VERIFY_SSL, True)),
+                       manager.data[CONF_URL], manager.data[CONF_API_KEY], domain.title())
             sent[identity] = monotonic() + 900
         finally:
             pending.discard(identity)
