@@ -1,5 +1,6 @@
 """Read recent releases from one Prowlarr Torznab indexer."""
 import asyncio
+from hashlib import sha256
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlsplit
@@ -40,6 +41,10 @@ def display_url(value, *, tracker_only=False):
     return url
 
 
+def release_key(guid):
+    return sha256(guid.encode()).hexdigest() if guid else None
+
+
 def parse_feed(body):
     parser = ElementTree.XMLParser(target=FeedTreeBuilder())
     root = ElementTree.fromstring(body, parser=parser)
@@ -68,7 +73,8 @@ def parse_feed(body):
                               and 100000 < int(value) < 200000})
         attributes = {attr.get("name"): attr.get("value") for attr in item.findall("{*}attr")}
         seeders = (attributes.get("seeders") or "").strip()
-        releases.append({"seeders": int(seeders) if seeders.isascii() and seeders.isdigit() else None,
+        releases.append({"release_key": release_key(item.findtext("guid")),
+                         "seeders": int(seeders) if seeders.isascii() and seeders.isdigit() else None,
                          "details_url": display_url(item.findtext("comments"), tracker_only=True),
                          "tracker_ids": tracker_ids, "title": title, "published": published, "cover": display_url(attributes.get("coverurl")),
                          "size": int(size) if size and size.isascii() and size.isdigit() else None})

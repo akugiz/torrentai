@@ -1,0 +1,19 @@
+download:
+  name: Download release
+  description: Send a current movie or TV release to the Prowlarr download client.
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: torrentai
+          domain: sensor
+    category:
+      required: true
+      selector:
+        select:
+          options: [movies, tv]
+    release_key:
+      required: true
+      selector:
+        text:

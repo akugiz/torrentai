@@ -58,6 +58,7 @@ class TorrentaiCard extends HTMLElement {
 
   constructor() {
     super();
+    this.downloads = new Map();
     this.attachShadow({mode: "open"});
   }
 
@@ -84,6 +85,34 @@ class TorrentaiCard extends HTMLElement {
       this.entity = entity;
       this.render();
     }
+  }
+
+  downloadButton(row) {
+    const entityId = this.entity.entity_id;
+    const category = this.tab;
+    const key = entityId + "/" + row.release_key;
+    const button = element("button");
+    const status = this.downloads.get(key);
+    button.textContent = status === "pending" ? "Sending…" : status === "sent" ? "Sent" : "Download";
+    button.disabled = !row.release_key || status === "pending" || status === "sent";
+    button.onclick = async () => {
+      this.downloads.set(key, "pending");
+      this.render();
+      try {
+        await this._hass.callService("torrentai", "download", {
+          entity_id: entityId, category, release_key: row.release_key
+        });
+        this.downloads.set(key, "sent");
+      } catch (error) {
+        this.downloads.set(key, {error: error.message || "Download failed."});
+      }
+      this.render();
+    };
+    const action = element("div");
+    action.className = "download";
+    action.append(button);
+    if (status?.error) action.append(element("small", status.error));
+    return action;
   }
 
   trackerFilter(groups, active) {
@@ -137,6 +166,7 @@ class TorrentaiCard extends HTMLElement {
       details {margin-top:12px} summary, details label {cursor:pointer}
       fieldset {margin:8px 0;border:1px solid var(--divider-color,#aaa);border-radius:8px}
       fieldset label {display:inline-flex;margin:2px 8px 2px 0}
+      .download {margin-inline-start:auto}
       li a {color:inherit;text-decoration:underline;text-underline-offset:2px}
       small {display:block;margin-top:3px;color:var(--secondary-text-color)}
     `);
@@ -196,6 +226,7 @@ class TorrentaiCard extends HTMLElement {
           ? row.seeders + (row.seeders === 1 ? " seeder" : " seeders") : "";
         details.append(element("small", [age(row.published), size(row.size), seeders].filter(Boolean).join(" · ")));
         li.append(details);
+        if (this.tab !== "animation" && this._hass?.user?.is_admin) li.append(this.downloadButton(row));
         list.append(li);
       }
       card.append(visible.length ? list : element("p", "No matching releases in the latest feed."));
