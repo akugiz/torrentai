@@ -1,1 +1,22 @@
-{"config":{"step":{"user":{"title":"Connect to Prowlarr","data":{"url":"Prowlarr base URL","api_key":"Prowlarr API key","indexer":"Torrent.LT indexer ID"}}},"error":{"cannot_connect":"Could not read the feed. Check the URL, API key and indexer ID, then test the indexer in Prowlarr."},"abort":{"already_configured":"This indexer is already configured."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Prowlarr",
+        "data": {
+          "url": "Prowlarr base URL",
+          "api_key": "Prowlarr API key",
+          "indexer": "Torrent.LT indexer ID"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not read the feed. Check the URL, API key and indexer ID, then test the indexer in Prowlarr.",
+      "invalid_url": "Enter a Prowlarr base URL starting with http:// or https://.",
+      "invalid_indexer": "Enter a positive whole number for the indexer ID."
+    },
+    "abort": {
+      "already_configured": "This indexer is already configured."
+    }
+  }
+}
