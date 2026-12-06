@@ -56,7 +56,13 @@ def parse_feed(body):
             published = None
         enclosure = item.find("enclosure")
         size = item.findtext("size") or (enclosure.get("length") if enclosure is not None else "")
-        releases.append({"title": title, "published": published, "cover": cover_url(item),
+        category_values = [node.text for node in item.findall("category")]
+        category_values.extend(attr.get("value") for attr in item.findall("{*}attr")
+                               if attr.get("name") == "category")
+        tracker_ids = sorted({int(value) - 100000 for value in category_values
+                              if value and value.isascii() and value.isdecimal()
+                              and 100000 < int(value) < 200000})
+        releases.append({"tracker_ids": tracker_ids, "title": title, "published": published, "cover": cover_url(item),
                          "size": int(size) if size and size.isascii() and size.isdigit() else None})
     releases.sort(key=lambda release: release["published"] or 0, reverse=True)
     return releases[:50]

@@ -1,4 +1,23 @@
 const labels = {movies: "Movies", tv: "TV shows"};
+// Torrent.LT native category IDs, grouped the same way as the tracker.
+const trackerGroups = {
+  movies: {
+    "Filmai": {33:"LT", 34:"EN", 32:"RU", 43:"LT subs", 72:"3D", 31:"DVD"},
+    "Filmai HD": {74:"LT", 54:"EN", 78:"RU"}
+  },
+  tv: {
+    "Animacija": {76:"LT", 27:"EN", 81:"RU", 86:"3D", 35:"Anime"},
+    "Animacija HD": {80:"LT", 52:"EN", 85:"RU"},
+    "Serialai": {58:"LT", 42:"EN", 59:"RU"},
+    "Serialai HD": {79:"LT", 56:"EN", 84:"RU"}
+  }
+};
+
+function categoryOptions(groups) {
+  return Object.entries(groups).flatMap(([group, entries]) =>
+    Object.entries(entries).map(([id, language]) => ({value:id, label:group + " · " + language})));
+}
+
 const lithuanian = /(?:^|[^a-z0-9])(?:\d+x)?(?:lt|ltu|lithuanian|lietuvių)(?=$|[^a-z0-9])/i;
 
 function element(tag, text) {
@@ -30,7 +49,7 @@ function size(bytes) {
 
 class TorrentaiCard extends HTMLElement {
   static getStubConfig(hass) {
-    return {entity: sources(hass)[0] || "", categories: Object.keys(labels), limit: 10, lt_only: false};
+    return {entity: sources(hass)[0] || "", categories: Object.keys(labels), limit: 10, lt_only: false, tracker_categories: []};
   }
 
   static getConfigElement() { return element("torrentai-editor"); }
@@ -50,6 +69,8 @@ class TorrentaiCard extends HTMLElement {
     this.config = {...config, categories: [...new Set(categories)], limit};
     if (!categories.includes(this.tab)) this.tab = categories[0];
     this.lt = Boolean(config.lt_only);
+    this.selected = new Set((config.tracker_categories || []).map(String));
+    this.filterOpen = false;
     this.render();
   }
 
@@ -61,6 +82,40 @@ class TorrentaiCard extends HTMLElement {
       this.entity = entity;
       this.render();
     }
+  }
+
+  trackerFilter(groups, active) {
+    const menu = element("details");
+    menu.open = this.filterOpen;
+    menu.ontoggle = () => { if (menu.isConnected) this.filterOpen = menu.open; };
+    menu.append(element("summary", active.size ? "Categories (" + active.size + ")" : "Categories · All"));
+    for (const [group, entries] of Object.entries(groups)) {
+      const field = element("fieldset");
+      const ids = Object.keys(entries);
+      const choice = (caption, values) => {
+        const label = element("label");
+        const box = element("input");
+        box.type = "checkbox";
+        box.checked = values.every(id => this.selected.has(id));
+        box.indeterminate = !box.checked && values.some(id => this.selected.has(id));
+        box.onchange = () => {
+          for (const id of values) {
+            if (box.checked) this.selected.add(id);
+            else this.selected.delete(id);
+          }
+          this.filterOpen = true;
+          this.render();
+        };
+        label.append(box, caption);
+        return label;
+      };
+      const legend = element("legend");
+      legend.append(choice(group, ids));
+      field.append(legend);
+      for (const [id, language] of Object.entries(entries)) field.append(choice(language, [id]));
+      menu.append(field);
+    }
+    return menu;
   }
 
   render() {
@@ -77,6 +132,9 @@ class TorrentaiCard extends HTMLElement {
       li {display:flex;align-items:center;gap:12px}
       li img {width:48px;height:72px;flex:none;object-fit:cover;border-radius:4px}
       li div {min-width:0}
+      details {margin-top:12px} summary, details label {cursor:pointer}
+      fieldset {margin:8px 0;border:1px solid var(--divider-color,#aaa);border-radius:8px}
+      fieldset label {display:inline-flex;margin:2px 8px 2px 0}
       small {display:block;margin-top:3px;color:var(--secondary-text-color)}
     `);
     card.append(element("h2", "Torrent.ai · New releases"));
@@ -95,11 +153,15 @@ class TorrentaiCard extends HTMLElement {
     label.append(check, "LT only");
     nav.append(label);
     card.append(nav);
+    const groups = trackerGroups[this.tab];
+    const active = new Set(categoryOptions(groups).map(option => option.value).filter(id => this.selected.has(id)));
+    card.append(this.trackerFilter(groups, active));
     const rows = this.entity?.attributes[this.tab];
     if (!Array.isArray(rows) || ["unavailable", "unknown"].includes(this.entity?.state)) {
       card.append(element("p", this.config.entity ? "Release feed unavailable." : "Select the release sensor in card settings."));
     } else {
-      const visible = rows.filter(r => !this.lt || lithuanian.test(r.title)).slice(0, this.config.limit);
+      const visible = rows.filter(r => (!this.lt || lithuanian.test(r.title))
+        && (!active.size || r.tracker_ids?.some(id => active.has(String(id))))).slice(0, this.config.limit);
       const list = element("ul");
       for (const row of visible) {
         const li = element("li");
@@ -138,11 +200,13 @@ class TorrentaiEditor extends HTMLElement {
         {name:"entity", required:true, selector:{entity:{integration:"torrentai", domain:"sensor"}}},
         {name:"categories", required:true, selector:{select:{multiple:true,
           options:Object.entries(labels).map(([value,label]) => ({value,label}))}}},
+        {name:"tracker_categories", selector:{select:{multiple:true,
+          options:categoryOptions({...trackerGroups.movies, ...trackerGroups.tv})}}},
         {name:"limit", required:true, selector:{number:{min:1,max:50,step:1,mode:"slider"}}},
         {name:"lt_only", selector:{boolean:{}}}
       ];
       this.form.computeLabel = field => ({entity:"Release sensor", categories:"Categories",
-        limit:"Releases per tab", lt_only:"Show LT titles by default"})[field.name];
+        tracker_categories:"Default Torrent.ai filters", limit:"Releases per tab", lt_only:"Show LT titles by default"})[field.name];
       this.form.addEventListener("value-changed", event => {
         if (!event.detail.value.categories?.length) return;
         this.dispatchEvent(new CustomEvent("config-changed", {bubbles:true, composed:true,
