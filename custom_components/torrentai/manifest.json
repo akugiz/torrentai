@@ -1,0 +1,9 @@
+{
+  "domain": "torrentai",
+  "name": "Torrent.ai New Releases",
+  "codeowners": ["@akugiz"],
+  "config_flow": true,
+  "documentation": "https://github.com/akugiz/torrentai",
+  "iot_class": "local_polling",
+  "version": "1.0.0"
+}
