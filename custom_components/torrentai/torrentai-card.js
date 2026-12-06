@@ -137,6 +137,7 @@ class TorrentaiCard extends HTMLElement {
       details {margin-top:12px} summary, details label {cursor:pointer}
       fieldset {margin:8px 0;border:1px solid var(--divider-color,#aaa);border-radius:8px}
       fieldset label {display:inline-flex;margin:2px 8px 2px 0}
+      li a {color:inherit;text-decoration:underline;text-underline-offset:2px}
       small {display:block;margin-top:3px;color:var(--secondary-text-color)}
     `);
     card.append(element("h2", "Torrent.ai · New releases"));
@@ -181,8 +182,19 @@ class TorrentaiCard extends HTMLElement {
           poster.src = row.cover;
           li.append(poster);
         }
-        const details = element("div", row.title);
-        details.append(element("small", [age(row.published), size(row.size)].filter(Boolean).join(" · ")));
+        const details = element("div");
+        if (row.details_url) {
+          const link = element("a", row.title);
+          link.href = row.details_url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          details.append(link);
+        } else {
+          details.textContent = row.title;
+        }
+        const seeders = Number.isInteger(row.seeders)
+          ? row.seeders + (row.seeders === 1 ? " seeder" : " seeders") : "";
+        details.append(element("small", [age(row.published), size(row.size), seeders].filter(Boolean).join(" · ")));
         li.append(details);
         list.append(li);
       }

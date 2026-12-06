@@ -24,21 +24,20 @@ class FeedTreeBuilder(ElementTree.TreeBuilder):
         raise FeedError("Unexpected document type in feed")
 
 
-def cover_url(item):
-    """Return a displayable poster URL from Prowlarr's Torznab attributes."""
-    for attr in item.findall("{*}attr"):
-        if attr.get("name") != "coverurl":
-            continue
-        url = (attr.get("value") or "").strip()
-        try:
-            parts = urlsplit(url)
-            if (parts.scheme in {"http", "https"} and parts.hostname and parts.username is None
-                    and not any(key.lower() in {"apikey", "api_key", "passkey", "token"}
-                                for key, _ in parse_qsl(parts.query))):
-                return url
-        except ValueError:
-            continue
-    return None
+def display_url(value, *, tracker_only=False):
+    """Keep public HTTP(S) display links out of the download/authentication flow."""
+    url = (value or "").strip()
+    try:
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None:
+            return None
+        if tracker_only and parts.hostname not in {"torrent.ai", "www.torrent.ai", "torrent.lt", "www.torrent.lt"}:
+            return None
+        if any(key.lower() in {"apikey", "api_key", "passkey", "token"} for key, _ in parse_qsl(parts.query)):
+            return None
+    except ValueError:
+        return None
+    return url
 
 
 def parse_feed(body):
@@ -67,7 +66,11 @@ def parse_feed(body):
         tracker_ids = sorted({int(value) - 100000 for value in category_values
                               if value and value.isascii() and value.isdecimal()
                               and 100000 < int(value) < 200000})
-        releases.append({"tracker_ids": tracker_ids, "title": title, "published": published, "cover": cover_url(item),
+        attributes = {attr.get("name"): attr.get("value") for attr in item.findall("{*}attr")}
+        seeders = (attributes.get("seeders") or "").strip()
+        releases.append({"seeders": int(seeders) if seeders.isascii() and seeders.isdigit() else None,
+                         "details_url": display_url(item.findtext("comments"), tracker_only=True),
+                         "tracker_ids": tracker_ids, "title": title, "published": published, "cover": display_url(attributes.get("coverurl")),
                          "size": int(size) if size and size.isascii() and size.isdigit() else None})
     releases.sort(key=lambda release: release["published"] or 0, reverse=True)
     return releases[:50]
