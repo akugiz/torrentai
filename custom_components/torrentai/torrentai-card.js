@@ -74,6 +74,9 @@ class TorrentaiCard extends HTMLElement {
       button[aria-pressed=true] {background:var(--primary-color);color:var(--text-primary-color,white)}
       label {display:flex;align-items:center;margin-left:auto;gap:4px}
       ul {padding:0;list-style:none;margin:12px 0 0} li {padding:9px 0;border-top:1px solid var(--divider-color,#aaa);overflow-wrap:anywhere}
+      li {display:flex;align-items:center;gap:12px}
+      li img {width:48px;height:72px;flex:none;object-fit:cover;border-radius:4px}
+      li div {min-width:0}
       small {display:block;margin-top:3px;color:var(--secondary-text-color)}
     `);
     card.append(element("h2", "Torrent.ai · New releases"));
@@ -99,8 +102,19 @@ class TorrentaiCard extends HTMLElement {
       const visible = rows.filter(r => !this.lt || lithuanian.test(r.title)).slice(0, this.config.limit);
       const list = element("ul");
       for (const row of visible) {
-        const li = element("li", row.title);
-        li.append(element("small", [age(row.published), size(row.size)].filter(Boolean).join(" · ")));
+        const li = element("li");
+        if (row.cover) {
+          const poster = element("img");
+          poster.alt = "";
+          poster.loading = "lazy";
+          poster.referrerPolicy = "no-referrer";
+          poster.onerror = () => poster.remove();
+          poster.src = row.cover;
+          li.append(poster);
+        }
+        const details = element("div", row.title);
+        details.append(element("small", [age(row.published), size(row.size)].filter(Boolean).join(" · ")));
+        li.append(details);
         list.append(li);
       }
       card.append(visible.length ? list : element("p", "No matching releases in the latest feed."));

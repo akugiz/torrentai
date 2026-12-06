@@ -2,6 +2,7 @@
 import asyncio
 from datetime import timezone
 from email.utils import parsedate_to_datetime
+from urllib.parse import parse_qsl, urlsplit
 from xml.etree import ElementTree
 
 from aiohttp import ClientError
@@ -16,6 +17,23 @@ class FeedError(Exception):
 class FeedTreeBuilder(ElementTree.TreeBuilder):
     def doctype(self, name, pubid, system):
         raise FeedError("Unexpected document type in feed")
+
+
+def cover_url(item):
+    """Return a displayable poster URL from Prowlarr's Torznab attributes."""
+    for attr in item.findall("{*}attr"):
+        if attr.get("name") != "coverurl":
+            continue
+        url = (attr.get("value") or "").strip()
+        try:
+            parts = urlsplit(url)
+            if (parts.scheme in {"http", "https"} and parts.hostname and parts.username is None
+                    and not any(key.lower() in {"apikey", "api_key", "passkey", "token"}
+                                for key, _ in parse_qsl(parts.query))):
+                return url
+        except ValueError:
+            continue
+    return None
 
 
 def parse_feed(body):
@@ -38,7 +56,7 @@ def parse_feed(body):
             published = None
         enclosure = item.find("enclosure")
         size = item.findtext("size") or (enclosure.get("length") if enclosure is not None else "")
-        releases.append({"title": title, "published": published,
+        releases.append({"title": title, "published": published, "cover": cover_url(item),
                          "size": int(size) if size and size.isascii() and size.isdigit() else None})
     releases.sort(key=lambda release: release["published"] or 0, reverse=True)
     return releases[:50]
