@@ -10,7 +10,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class Releases(CoordinatorEntity, SensorEntity):
     _attr_name = "Torrent.ai new releases"
     _attr_icon = "mdi:movie-open-outline"
-    _unrecorded_attributes = frozenset({"movies", "tv"})
+    _unrecorded_attributes = frozenset({"movies", "tv", "animation"})
 
     def __init__(self, entry):
         super().__init__(entry.runtime_data)

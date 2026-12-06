@@ -1,13 +1,15 @@
-const labels = {movies: "Movies", tv: "TV shows"};
+const labels = {movies: "Movies", tv: "TV shows", animation: "Animacija"};
 // Torrent.LT native category IDs, grouped the same way as the tracker.
 const trackerGroups = {
   movies: {
     "Filmai": {33:"LT", 34:"EN", 32:"RU", 43:"LT subs", 72:"3D", 31:"DVD"},
     "Filmai HD": {74:"LT", 54:"EN", 78:"RU"}
   },
-  tv: {
+  animation: {
     "Animacija": {76:"LT", 27:"EN", 81:"RU", 86:"3D", 35:"Anime"},
-    "Animacija HD": {80:"LT", 52:"EN", 85:"RU"},
+    "Animacija HD": {80:"LT", 52:"EN", 85:"RU"}
+  },
+  tv: {
     "Serialai": {58:"LT", 42:"EN", 59:"RU"},
     "Serialai HD": {79:"LT", 56:"EN", 84:"RU"}
   }
@@ -62,7 +64,7 @@ class TorrentaiCard extends HTMLElement {
   setConfig(config) {
     const categories = config.categories ?? Object.keys(labels);
     if (!Array.isArray(categories) || !categories.length || categories.some(c => !Object.hasOwn(labels, c))) {
-      throw new Error("Choose Movies, TV shows, or both.");
+      throw new Error("Choose at least one valid tab.");
     }
     const limit = Number(config.limit ?? 10);
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Choose a row limit from 1 to 50.");
@@ -154,14 +156,19 @@ class TorrentaiCard extends HTMLElement {
     nav.append(label);
     card.append(nav);
     const groups = trackerGroups[this.tab];
-    const active = new Set(categoryOptions(groups).map(option => option.value).filter(id => this.selected.has(id)));
+    const groupIds = categoryOptions(groups).map(option => option.value);
+    const active = new Set(groupIds.filter(id => this.selected.has(id)));
     card.append(this.trackerFilter(groups, active));
-    const rows = this.entity?.attributes[this.tab];
+    const attrs = this.entity?.attributes;
+    const legacy = attrs && !Array.isArray(attrs.animation);
+    const rows = attrs?.[legacy && this.tab === "animation" ? "tv" : this.tab];
+    const allowed = active.size || this.tab === "movies" ? active : new Set(groupIds);
     if (!Array.isArray(rows) || ["unavailable", "unknown"].includes(this.entity?.state)) {
       card.append(element("p", this.config.entity ? "Release feed unavailable." : "Select the release sensor in card settings."));
     } else {
       const visible = rows.filter(r => (!this.lt || lithuanian.test(r.title))
-        && (!active.size || r.tracker_ids?.some(id => active.has(String(id))))).slice(0, this.config.limit);
+        && (!allowed.size || r.tracker_ids?.some(id => allowed.has(String(id)))
+          || (!legacy && !active.size && !r.tracker_ids?.length))).slice(0, this.config.limit);
       const list = element("ul");
       for (const row of visible) {
         const li = element("li");
@@ -201,7 +208,7 @@ class TorrentaiEditor extends HTMLElement {
         {name:"categories", required:true, selector:{select:{multiple:true,
           options:Object.entries(labels).map(([value,label]) => ({value,label}))}}},
         {name:"tracker_categories", selector:{select:{multiple:true,
-          options:categoryOptions({...trackerGroups.movies, ...trackerGroups.tv})}}},
+          options:categoryOptions({...trackerGroups.movies, ...trackerGroups.tv, ...trackerGroups.animation})}}},
         {name:"limit", required:true, selector:{number:{min:1,max:50,step:1,mode:"slider"}}},
         {name:"lt_only", selector:{boolean:{}}}
       ];

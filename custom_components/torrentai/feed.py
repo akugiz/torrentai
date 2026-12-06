@@ -7,7 +7,12 @@ from xml.etree import ElementTree
 
 from aiohttp import ClientError
 
-CATEGORIES = {"movies": "2000", "tv": "5000"}
+# Prowlarr exposes Torrent.LT's native category IDs with a 100000 offset.
+CATEGORIES = {
+    "movies": "2000",
+    "tv": "100058,100042,100059,100079,100056,100084",
+    "animation": "100076,100027,100081,100086,100035,100080,100052,100085",
+}
 
 
 class FeedError(Exception):
